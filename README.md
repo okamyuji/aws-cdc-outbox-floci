@@ -58,7 +58,7 @@ cd terraform/envs/local && terraform apply -var target_api_token=local-dev-token
 
 `terraform/envs/stg`にAurora MySQL 8.0（ソース・ターゲット）、DMS（binlog CDC→Kinesis）、共通パイプラインの定義があります。tfstateは機微情報を含むため、暗号化済みS3バケット（`scripts/tfstate-bucket.sh`で作成）に保存します。適用は費用が発生するため手動で行います。実測済みの検証手順は次のとおりです。
 
-1. `./scripts/tfstate-bucket.sh`でtfstateバケットを用意し、`terraform init`
+1. `./scripts/tfstate-bucket.sh`でtfstateバケットを用意し、表示されたバケット名で`terraform init -backend-config="bucket=<バケット名>"`
 2. `terraform apply`（`admin_cidr`に作業端末のIPを指定）
 3. 両Auroraへ`db/*.sql`を適用し、`binlog_format=ROW`と`binlog retention hours`を確認
 4. `aws dms start-replication-task`でCDCタスクを起動し、`running`になるまで待つ（`migration_type = "cdc"`はタスク開始以降の変更だけを対象にするため、開始前にコミットしたoutbox行は捕捉されない）
