@@ -58,7 +58,7 @@ cd terraform/envs/local && terraform apply -var target_api_token=local-dev-token
 
 `terraform/envs/stg`にAurora MySQL 8.0（ソース・ターゲット）、DMS（binlog CDC→Kinesis）、共通パイプラインの定義があります。tfstateは機微情報を含むため、暗号化済みS3バケット（`scripts/tfstate-bucket.sh`で作成）に保存します。適用は費用が発生するため手動で行います。実測済みの検証手順は次のとおりです。
 
-1. `./scripts/tfstate-bucket.sh`でtfstateバケットを用意し、`terraform init`
+1. `./scripts/tfstate-bucket.sh`でtfstateバケットを用意し、表示されたバケット名で`terraform init -backend-config="bucket=<バケット名>"`
 2. `terraform apply`（`admin_cidr`に作業端末のIPを指定）
 3. 両Auroraへ`db/*.sql`を適用し、`binlog_format=ROW`と`binlog retention hours`を確認
 4. `aws dms start-replication-task`でCDCタスクを起動し、`running`になるまで待つ（`migration_type = "cdc"`はタスク開始以降の変更だけを対象にするため、開始前にコミットしたoutbox行は捕捉されない）
@@ -89,8 +89,9 @@ aws sqs start-message-move-task --source-arn <DLQのARN>
 
 ## 既知の制約（floci）
 
-- flociは`DescribeDBInstances`の`dbi-resource-id`フィルタ未実装のため、Terraform AWS provider v5系の`aws_db_instance`が使えません。ローカルのDB作成のみ`scripts/local-db.sh`（AWS CLI）で行います
-- flociのRDSプロキシはTLS非対応のため、mysqlクライアントは`--ssl-mode=DISABLED`で接続します
+floci 2.6.0で確認した内容です。
+
+- DMSはAPIが応答しますが、データは移行しません（[flociのDMS文書](https://github.com/floci-io/floci/blob/2.6.0/docs/services/dms.md)）。ローカルの変更検知はリレーで行います
+- `FLOCI_HOSTNAME`を設定しないとSQSのキューURLが`localhost`で返り、Lambdaコンテナから届きません
 - macOSはAirPlayが7000番を使うため、RDSプロキシポートは7001始まりにしています
-- floci 2.1.0のKinesisイベントソースマッピングは、部分バッチ応答（`BatchItemFailures`）を反映しません。再試行上限とon-failure退避（S3）も動作しません。毒レコードと同じバッチの正常レコードは、退避されずに読み飛ばされます。これらの挙動は実AWSでのみ確認できます
-- flociのSQS FIFOは、`MessageDeduplicationId`による5分間の重複排除が一部しか効きません。同じIDの再送がターゲットまで届くことがあります。重複はターゲット側の冪等化で吸収されます
+- Kinesisイベントソースマッピングの部分バッチ応答、再試行上限、S3への退避は動作します。毒レコードを1件入れると、呼び出し11回のあと、毒レコード以降のレコードがまとめて本体つきでS3へ保存されます

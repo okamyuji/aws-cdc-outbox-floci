@@ -67,7 +67,7 @@ DMSタスクにobject-mappingを追加し、Kinesisのパーティションキ�
 - 実測結果: データレコードのPartitionKeyが`om-verify-order-0001`（=aggregate_id）になり、エンベロープの`data`構造は全列を保持したまま不変。fanout Lambdaはそのまま解釈し、SQS FIFOに`group=aggregate_id`のメッセージを生成
 - 構文の落とし穴を2つ実測: `partition-key-type: attribute-name`では(1)パラメータ名は`partition-key-name`（`partition-key-attribute-name`はInvalidParameterValueException）、(2)`attribute-mappings`の併記が必須（無いと「Attribute mappings are empty」で拒否）。ソース列を素通しでマップすれば要件を満たす
 - DLQ滞留アラーム（delivery/fanout）が両方作成されOK状態であることを確認
-- tfstateはS3バックエンド（cdc-outbox-tfstate-000000000000、暗号化+バージョニング+公開ブロック）へ移行済みで、このラウンドからS3上のstateで運用
+- tfstateはS3バックエンド（cdc-outbox-tfstate-<アカウントID>、暗号化+バージョニング+公開ブロック）へ移行済みで、このラウンドからS3上のstateで運用
 - destroy完了後、残存リソースゼロを確認（tfstateバケットは意図的に残置）
 
 ## 2026-07-26 stg再検証（apply → 実測 → destroy）
@@ -89,4 +89,13 @@ DMSタスクにobject-mappingを追加し、Kinesisのパーティションキ�
 **測定していないこと（未確認）:**
 
 - 再試行上限を超えたレコードが実際にS3へ保存されること。毒レコードを投入していないため、`s3:PutObject` の実行は未観測。必要権限（`s3:PutObject` + `s3:ListBucket`）がAWS公式の要件と一致していることと、ESMに退避先が設定されていることまでの確認にとどまる
-- `starting_position = TRIM_HORIZON` の効果。flociは `starting_position` を保持しないため、実AWSでの再適用時に確認する
+- `starting_position = TRIM_HORIZON` の効果。当時のflociは `starting_position` を保持しなかったため、実AWSでの再適用時に確認する
+
+## 2026-12-05 ローカル再検証（floci 2.6.0）
+
+- `terraform apply`でlocal環境を作成し、Playwright E2E 7件が全件パス
+- 注文作成からターゲット反映までの時間は、初回（Lambdaのコールドスタート込み）が7秒、以降は0.9〜1.6秒
+- Kinesisへ「正常、毒、正常」の順に3件投入した結果、毒レコードから再試行が始まり、呼び出し11回で`RetryAttemptsExhausted`。S3には毒レコードと後続の正常レコードの2件が本体つきで退避され、その後の注文は反映された
+- ESMの`StartingPosition`は`TRIM_HORIZON`で保持された
+- 同じ`MessageDeduplicationId`の再送は、SQS FIFOで排除された（未消費の3回送信と、消費後の再送）
+- RDSプロキシは`--ssl-mode=REQUIRED`の接続を受け付けた

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # stgのtfstate保存用S3バケットを冪等に作成する(バージョニング+暗号化+公開ブロック)
 set -euo pipefail
-BUCKET=cdc-outbox-tfstate-000000000000
+BUCKET="cdc-outbox-tfstate-$(aws sts get-caller-identity --query Account --output text)"
 REGION=ap-northeast-1
 
 if aws s3api head-bucket --bucket "$BUCKET" 2>/dev/null; then

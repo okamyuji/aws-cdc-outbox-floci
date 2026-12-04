@@ -1,9 +1,9 @@
 # ローカルAWSエミュレータ floci
 # RDS(実MySQLコンテナ)とLambda(実Dockerコンテナ)を使うため、Dockerソケットをマウントする
-# 7000-7099はRDSプロキシポート帯。ホストからは localhost:<プロキシポート> でMySQLに接続する
+# 7001-7099はRDSプロキシポート帯。ホストからは localhost:<プロキシポート> でMySQLに接続する
 services:
   floci:
-    image: floci/floci:latest
+    image: floci/floci:2.6.0
     container_name: floci
     ports:
       - "4566:4566"
