@@ -34,7 +34,7 @@ KINESIS_STREAM_NAME=local-cdc-stream AWS_ENDPOINT_URL=http://localhost:4566 \
   (上記DB/認証環境変数と合わせて) bin/rails outbox:relay
 ```
 
-`~/.aws/config`にSSOの設定がある端末では、リレーが`InvalidSSOToken`で止まります。その場合は`AWS_CONFIG_FILE=/dev/null`を足してください。
+使用中のAWSプロファイル（`AWS_PROFILE`の指定がなければ`default`）がSSO設定でログインが切れていると、リレーが`InvalidSSOToken`で止まります。その場合は`AWS_CONFIG_FILE=/dev/null`を足してください。
 
 production環境ではAUTH_TOKEN未設定だと起動に失敗します（fail-closed）。トークンは起動時に読み込まれて固定され、実行中の環境変数変更では変わりません。無認証を許容するのはdevelopment/testのみで、stgを含む外部到達可能な環境では必ずRAILS_ENV=productionで起動する運用を前提とします（stg実測もproductionで実施）。
 
