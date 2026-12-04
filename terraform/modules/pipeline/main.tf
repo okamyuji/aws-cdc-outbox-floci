@@ -1,8 +1,7 @@
 # CDCイベント配送パイプライン
 # Kinesis(CDCイベント) -> fanout Lambda -> SQS FIFO -> delivery Lambda -> ターゲットAPI
 
-# 保持期間はfanoutの再試行上限超過時の回収猶予でもある。退避先(SQS)にはメタデータ
-# しか残らず、本体はこのストリームから読み直す必要があるため、既定の24時間より長く取る
+# fanoutの停止や再試行の間にレコードが期限切れにならないよう、既定の24時間より長く取る
 resource "aws_kinesis_stream" "cdc" {
   name             = "${var.name_prefix}-cdc-stream"
   shard_count      = var.kinesis_shard_count
@@ -237,7 +236,7 @@ resource "aws_cloudwatch_metric_alarm" "delivery_dlq_depth" {
 # ここでErrorsを使ってはいけない。fanoutは失敗レコードを部分バッチ応答で返し、
 # ハンドラ自体はnilエラーで正常終了するため、AWS/Lambda Errorsは加算されない。
 # 一方IteratorAgeは、再試行でシャードが進まない限り単調に増える。
-# 再試行上限に達してS3へ退避されるより前に鳴る唯一の標準メトリクス。
+# 退避より前に鳴る保証はないが、再試行が長引いていることを示す標準メトリクスはこれだけ。
 resource "aws_cloudwatch_metric_alarm" "fanout_iterator_age" {
   alarm_name          = "${var.name_prefix}-fanout-iterator-age"
   alarm_description   = "fanoutがKinesisシャードを進められていません。放置すると再試行上限超過でS3へ退避されます"

@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 # ローカル環境（floci）のRDS MySQLを冪等に作成し、スキーマを適用する
 #
-# 背景: flociはDescribeDBInstancesのdbi-resource-idフィルタを未実装のため、
-# Terraform AWS provider v5系のaws_db_instanceは読み取りに失敗する。
-# ローカルのDB作成のみCLIで行い、パイプラインはTerraformで管理する。
+# DBはTerraformの管理外に置く。パイプラインをterraform destroyしてもデータが残る。
 set -euo pipefail
 
 export AWS_ACCESS_KEY_ID=test
@@ -59,15 +57,14 @@ port_of() {
 
 apply_schema() {
   local port=$1 schema=$2
-  # flociのJDBCプロキシはTLS非対応のためSSLを無効化する
-  docker run --rm -i mysql:8.0 mysql --ssl-mode=DISABLED \
+  docker run --rm -i mysql:8.0 mysql \
     -h host.docker.internal -P "$port" -u "$DB_USER" -p"$DB_PASSWORD" < "$schema"
 }
 
 wait_mysql() {
   local port=$1
   for _ in $(seq 1 30); do
-    if docker run --rm mysql:8.0 mysqladmin ping --ssl-mode=DISABLED \
+    if docker run --rm mysql:8.0 mysqladmin ping \
       -h host.docker.internal -P "$port" -u "$DB_USER" -p"$DB_PASSWORD" --silent > /dev/null 2>&1; then
       return
     fi
