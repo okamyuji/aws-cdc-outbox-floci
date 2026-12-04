@@ -89,7 +89,7 @@ DMSタスクにobject-mappingを追加し、Kinesisのパーティションキ�
 **測定していないこと（未確認）:**
 
 - 再試行上限を超えたレコードが実際にS3へ保存されること。毒レコードを投入していないため、`s3:PutObject` の実行は未観測。必要権限（`s3:PutObject` + `s3:ListBucket`）がAWS公式の要件と一致していることと、ESMに退避先が設定されていることまでの確認にとどまる
-- `starting_position = TRIM_HORIZON` の効果。flociは `starting_position` を保持しないため、実AWSでの再適用時に確認する
+- `starting_position = TRIM_HORIZON` の効果。当時のflociは `starting_position` を保持しなかったため、実AWSでの再適用時に確認する
 
 ## 2026-12-05 ローカル再検証（floci 2.6.0）
 
