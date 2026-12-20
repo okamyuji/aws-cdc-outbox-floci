@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  auto_review:
+    # skip-coderabbit ラベルの付いた PR は自動レビューしない
+    labels:
+      - "!skip-coderabbit"
